@@ -22,7 +22,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
-const { readStdinJson } = require("./wiki-lib");
+const { readStdinJson, WORTH_FILTER } = require("./wiki-lib");
 
 // 「这条 Bash/PowerShell 指令是不是 git commit？」——限定单一 shell 片段
 // （[^|&;]* 不跨管线/串接），排除 commit-graph / commit-tree 等 plumbing。
@@ -131,12 +131,14 @@ function handleStop(data) {
     JSON.stringify({
       decision: "block",
       reason:
-        "Wiki 评估：本 session 执行过 git commit，但最终回复没有 wiki 评估标记。" +
-        "快速评估这轮工作有没有产出值得进知识库的内容（判准见 /wiki:review 的 reference.md）。\n" +
-        `- 有 → 先查重：每条候选都跑 node "${path.join(__dirname, "wiki-search.js")}" <关键字...> 并读命中的小节` +
-        "（只看档名/索引不算查过）；已有页/小节涵盖 → 改提「扩写该页该节」，完全涵盖 → 不提。\n" +
-        "  然后以「Wiki 建议」格式提案（目标页、要记什么、来源、查重：搜了什么→命中哪页哪节→结论），等用户同意再写\n" +
-        "- 没有 → 独立一行输出「无需 wiki 更新」，让 hook 知道评估做过了",
+        "Wiki 评估：本 session 执行过 git commit，最终回复需要一个 wiki 评估标记。" +
+        "大多数 commit 不产出知识——预设答案是独立一行输出「无需 wiki 更新」（要附理由就写成「无需 wiki 更新：<理由>」，冒号不可省）。\n" +
+        "- 这次 commit 只是把用户已同意的知识写进知识库 → 直接「无需 wiki 更新」，不要再找新候选。\n" +
+        `- ${WORTH_FILTER}。\n` +
+        "- 三问都答「否」的候选才提案：先查重——" +
+        `node "${path.join(__dirname, "wiki-search.js")}" <关键字...> 并读命中的小节（只看档名/索引不算查过）；` +
+        "已有页/小节涵盖 → 改提「扩写该页该节」（只收新规则、不收新例子），完全涵盖 → 不提。" +
+        "然后以「Wiki 建议」格式提案（目标页、要记什么、来源、通用性、查重），等用户同意再写。",
     })
   );
 }

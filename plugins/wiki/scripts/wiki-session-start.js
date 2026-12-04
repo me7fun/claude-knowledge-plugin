@@ -15,7 +15,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { projectRoot, loadConfig, parseIndexTable } = require("./wiki-lib");
+const { projectRoot, loadConfig, parseIndexTable, WORTH_FILTER, NO_LEDGER } = require("./wiki-lib");
 
 function emit(text) {
   process.stdout.write(
@@ -77,15 +77,19 @@ function main() {
   if (cfg.writePolicy === "open") {
     parts.push(
       "知识库写入政策：open——可直接写，但仍须同步维护两层索引并输出评估标记。" +
-        `**写之前先查重**：${searchRef}并读命中的小节，已有页/小节涵盖 → 扩写该处，不另开新页。`
+        `${WORTH_FILTER}——过了门槛才写。` +
+        `**写之前先查重**：${searchRef}并读命中的小节，已有页/小节涵盖 → 扩写该处，不另开新页；` +
+        `扩写只收新规则，不收既有规则的新例子。${NO_LEDGER}`
     );
   } else {
     parts.push(
-      "知识库写入政策：require_approval——发现值得记的知识时，**当下就先查重**" +
+      "知识库写入政策：require_approval——大多数工作不产出知识，没有就不提。" +
+        `${WORTH_FILTER}。` +
+        "过了门槛的候选，**当下就先查重**" +
         `（${searchRef}并读命中的小节——索引只列到页，页内小节要搜才看得到；别拖到收工才凭记忆列）。` +
-        "已有页/小节涵盖 → 改提「扩写该页该节」；完全涵盖 → 不提。" +
-        "然后以「Wiki 建议」格式提案（目标页、要记什么、来源、查重：搜了什么→命中哪页哪节→结论），" +
-        "等用户明确同意后才写入。" +
+        "已有页/小节涵盖 → 改提「扩写该页该节」，扩写只收新规则、不收既有规则的新例子；完全涵盖 → 不提。" +
+        "然后以「Wiki 建议」格式提案（目标页、要记什么、来源、通用性：为何不只对这一处成立、查重：搜了什么→命中哪页哪节→结论），" +
+        `等用户明确同意后才写入。${NO_LEDGER}` +
         `进度/待办不进知识库，写 ${cfg.stateDir}/。memory 已停用（只留 feedback 类），不要往 memory 写任何东西。`
     );
   }

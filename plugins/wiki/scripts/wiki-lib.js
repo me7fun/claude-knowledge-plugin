@@ -189,7 +189,23 @@ function normPath(p) {
     .toLowerCase();
 }
 
+/**
+ * 「值不值得提案」的一句话门槛——开场注入、Stop 闸门、memory 闸门共用同一份文字。
+ * 完整判准在 skills/review/reference.md §三；这里是 agent 一定会读到的版本。
+ */
+const WORTH_FILTER =
+  "提案门槛（三问，任一题答「是」就不提）：①只对这一处／这一个对象成立、改完不会再遇到？（个案——" +
+  "某处位置／颜色／尺寸／间距／文案的调整预设都算）②读单一档就知道，或只是 git log 的何时／谁／改了什么？" +
+  "（从历史拼出的「为什么」不算，照样是候选）③只是知识库里既有规则的又一个例子？（算完全涵盖）";
+
+/** 页内不写流水帐——提案扩写与写入时都适用（reference.md §三「页内不写流水帐」） */
+const NO_LEDGER =
+  "页内不写流水帐：每条规则最多一个例子，已有例子就不再追加；正文不写 commit 编号、单号清单、日期、" +
+  "「哪几处已修」（出处只留最早一笔放 frontmatter sources，进度写 state 目录）。";
+
 module.exports = {
+  WORTH_FILTER,
+  NO_LEDGER,
   projectRoot,
   loadConfig,
   parseFrontmatter,

@@ -14,7 +14,7 @@
 
 "use strict";
 
-const { readStdinJson, normPath } = require("./wiki-lib");
+const { readStdinJson, normPath, WORTH_FILTER } = require("./wiki-lib");
 
 // 任一专案的 memory 目录（不只本专案——从这里写别专案的 memory 同样不该发生）
 const MEMORY_PATH_RE = /\/\.claude\/projects\/[^/]+\/memory\//;
@@ -40,7 +40,7 @@ async function main() {
         permissionDecision: "deny",
         permissionDecisionReason:
           "memory 已停用（知识系统 Q1 方案 A）。这份内容改写到正确位置：" +
-          "专案知识 → 知识库（先用 wiki-search 查重，再以「Wiki 建议」提案，经同意后写入 docs/ 并同步索引）；" +
+          `专案知识 → 先过${WORTH_FILTER.replace(/^提案/, "")}；过了才进知识库（先用 wiki-search 查重，再以「Wiki 建议」提案，经同意后写入 docs/ 并同步索引）；` +
           "任务进度/待办 → .claude/state/；" +
           "与用户的合作规则（feedback 类）→ 先询问用户是否要记、记在哪。",
       },
