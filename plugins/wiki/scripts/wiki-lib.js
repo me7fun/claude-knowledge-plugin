@@ -38,6 +38,12 @@ const DEFAULT_CONFIG = {
   // 提案措辞风格：plain = 每条提案先给一句白话「这是什么、为何要记」（预设，方便非专家判断）；
   // terse = 只给术语/精简（专家想关掉白话时用）
   proposalStyle: "plain",
+  // 进度档体积上限（KB）：超过就在开场警告——进度档该是「现况」，不是流水帐
+  stateMaxKB: 10,
+  // 进度档几天没动就在开场警告（任务可能已完结却没收）
+  stateStaleDays: 7,
+  // 计划书目录（相对专案根）；新计划书缺「既有知识」段时提醒一次
+  planDir: "plans",
 };
 
 /** 读专案侧设定（.claude/wiki.config.json），缺档或坏档一律回预设（fail-safe） */
@@ -45,7 +51,12 @@ function loadConfig(root) {
   const p = path.join(root, ".claude", "wiki.config.json");
   try {
     const raw = JSON.parse(fs.readFileSync(p, "utf8"));
-    return Object.assign({}, DEFAULT_CONFIG, raw && typeof raw === "object" ? raw : {});
+    const cfg = Object.assign({}, DEFAULT_CONFIG, raw && typeof raw === "object" ? raw : {});
+    // Windows 习惯写 "docs\\knowledge"：统一成正斜线（path.join 两种系统都认得），git 路径也才对
+    for (const k of ["knowledgeRoot", "stateDir", "planDir"]) {
+      if (typeof cfg[k] === "string") cfg[k] = cfg[k].replace(/\\/g, "/");
+    }
+    return cfg;
   } catch (_) {
     return Object.assign({}, DEFAULT_CONFIG);
   }
@@ -190,13 +201,22 @@ function normPath(p) {
 }
 
 /**
+ * 试验／路线结论一律是候选——三问的第①题会把「试过、放弃了」的结论当个案刷掉，
+ * 结果下次遇到同一个问题又从头试一遍。完整格式见 skills/review/reference.md §三。
+ */
+const TRIAL_RULE =
+  "试验或路线有了结论（做完不论采用、放弃，或带已知限制上线）一律是候选，不受第①题限制，" +
+  "写成 Decision 页：试了什么、结果、为何没采用或有什么限制、下次从哪接（可写分支名）；试验的 commit 放 frontmatter sources（Decision 页可列多笔）";
+
+/**
  * 「值不值得提案」的一句话门槛——开场注入、Stop 闸门、memory 闸门共用同一份文字。
  * 完整判准在 skills/review/reference.md §三；这里是 agent 一定会读到的版本。
  */
 const WORTH_FILTER =
   "提案门槛（三问，任一题答「是」就不提）：①只对这一处／这一个对象成立、改完不会再遇到？（个案——" +
   "某处位置／颜色／尺寸／间距／文案的调整预设都算）②读单一档就知道，或只是 git log 的何时／谁／改了什么？" +
-  "（从历史拼出的「为什么」不算，照样是候选）③只是知识库里既有规则的又一个例子？（算完全涵盖）";
+  "（从历史拼出的「为什么」不算，照样是候选）③只是知识库里既有规则的又一个例子？（算完全涵盖）" +
+  "。例外：" + TRIAL_RULE;
 
 /** 页内不写流水帐——提案扩写与写入时都适用（reference.md §三「页内不写流水帐」） */
 const NO_LEDGER =
@@ -205,6 +225,7 @@ const NO_LEDGER =
 
 module.exports = {
   WORTH_FILTER,
+  TRIAL_RULE,
   NO_LEDGER,
   projectRoot,
   loadConfig,

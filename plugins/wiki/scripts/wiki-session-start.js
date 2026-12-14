@@ -5,8 +5,9 @@
  *   1. 知识库主题索引摘要（只列分类层，细节 lazy-load——不注入全文）
  *   2. 查找步骤（主题匹配 → 读子索引 → 搜索脚本 → rg）
  *   3. 写入政策（require_approval：先查重、提案后等用户同意才写）
- *   4. 进度目录摘要（.claude/state/ 内每档第一行）
- *   5. lint 警告（有结构问题才出现；fail-soft，坏了不挡开场）
+ *   4. 知识库新旧检查（主线有新知识页没进来、知识页卡在功能分支——见 wiki-health.js）
+ *   5. 进度目录摘要（每档第一行＋体积＋几天没动；超量、流水帐、久没动、大资料夹会警告）
+ *   6. lint 警告（有结构问题才出现；fail-soft，坏了不挡开场）
  *
  * 全程 fail-soft：任何一步坏掉都输出 "{}"，绝不挡 session。
  */
@@ -101,22 +102,21 @@ function main() {
     );
   }
 
-  // ---- 3. 进度目录摘要 ----
+  // ---- 3. 知识库新旧检查（fail-soft）----
   try {
-    const stateDir = path.join(root, cfg.stateDir);
-    if (fs.existsSync(stateDir)) {
-      const files = fs.readdirSync(stateDir).filter((f) => f.endsWith(".md"));
-      if (files.length) {
-        const lines = files.map((f) => {
-          const first = firstHeading(path.join(stateDir, f));
-          return `- ${f}${first ? `：${first}` : ""}`;
-        });
-        parts.push(`进行中任务（${cfg.stateDir}/，任务完结即删）：\n` + lines.join("\n"));
-      }
-    }
+    const { knowledgeFreshness, freshnessWarning } = require("./wiki-health");
+    const fw = freshnessWarning(knowledgeFreshness(root, cfg), cfg);
+    if (fw) parts.push(fw);
   } catch (_) {}
 
-  // ---- 4. lint 警告（fail-soft）----
+  // ---- 4. 进度目录摘要＋整理警告（fail-soft）----
+  try {
+    const { stateReport, stateSection } = require("./wiki-health");
+    const ss = stateSection(stateReport(root, cfg), cfg);
+    if (ss) parts.push(ss);
+  } catch (_) {}
+
+  // ---- 5. lint 警告（fail-soft）----
   try {
     const { lintWiki } = require("./wiki-lint");
     const problems = lintWiki(root);
@@ -137,19 +137,6 @@ function main() {
 function stripLink(cell) {
   const m = cell.match(/\(([^)]+)\)/);
   return m ? m[1] : cell;
-}
-
-/** 取档案第一个标题或第一行非空文字（截 60 字） */
-function firstHeading(file) {
-  try {
-    const text = fs.readFileSync(file, "utf8");
-    for (const line of text.split("\n")) {
-      const s = line.trim();
-      if (!s || s.startsWith("---")) continue;
-      return s.replace(/^#+\s*/, "").slice(0, 60);
-    }
-  } catch (_) {}
-  return "";
 }
 
 try {
